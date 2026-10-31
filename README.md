@@ -14,7 +14,55 @@ This README is the landing page and the **specification of the interface** (mast
 own README with everything that is specific to the family: the instances of the device, their settings and the status of
 the implementation.
 
-> **Status: design.** No implementation exists yet, the interface below is a proposal. Stories and branches follow.
+> **Status (STM32H5, branch `Dev/STM32H5`): implemented.** Register-level implementation of the standalone amplifier, the
+> follower, the PGA (non-inverting gain 2 / 4 / 8 / 16, inverting gain -1 / -3 / -7 / -15), the input selection, the speed
+> mode, the trimming and the offset calibration against RM0492 chapter 23 and RM0517 chapter 34. Unit tests pass on the
+> 12 STM32H5 device lines (the 7 lines without `OPAMP1` check that every function returns `OPAMP_REQUEST_ERROR`).
+> Integration tests compile and link (probe-rs), they were not run on hardware (no board access).
+>
+> **STM32H5 specifics and deviations from the proposal above** (the family branches of the other families follow the
+> same interface, see the notes):
+>
+> - **Pins.** The inputs and the output are lists of pin items generated from the STM32CubeMX database and checked
+>   against the reference manuals (`OpAmp_Pins.h`): the non-inverting input `OPAMP_INPUT_PLUS_PIN_OPAMP1_<pin>` (INP0, INP2),
+>   `OPAMP_INPUT_PLUS_DAC_OUT1`; the inverting input `OPAMP_INPUT_MINUS_PIN_OPAMP1_<pin>` (INM0, INM1) and
+>   `OPAMP_INPUT_MINUS_FEEDBACK` (follower, non-inverting PGA); the output `OPAMP_OUTPUT_PIN_OPAMP1_<pin>`. STM32H503: INP0 PB0,
+>   INP2 PA0, INM0 PC5, INM1 PB1, output PA7. STM32H5E / H5F: INP0 PE11, INP2 PA5, INM0 PE13, INM1 PA4, output PB1. RM0517
+>   prints a fourth pin PE12 (INP3), which the field `VP_SEL` cannot select, it is not in the list. `OpAmp_Init`,
+>   `OpAmp_Set_InputPlus` and `OpAmp_Set_InputMinus` put the pins in the analog mode through the Gpio module, the functions
+>   `OpAmp_InitInputPlusGpio`, `OpAmp_InitInputMinusGpio` and `OpAmp_InitOutputGpio` do it for one pin.
+> - **Waits measured with the cycle counter.** The amplifier has no ready flag and the calibration needs the time to verify
+>   every trimming code. The waits are measured in time with the cycle counter of the `Dwt` module (`Dwt_Get_CycleCounter` at
+>   the start of the wait, `Dwt_Get_ElapsedTime_us` in `OpAmp_Task`), so their length does not depend on how often
+>   `OpAmp_Task` is called; the task only has to be called often enough to react soon after the wait. `OpAmp_Set_PeriphActive`
+>   returns at once (state `OPAMP_STATE_STARTING` until `opAmp_Config_t::StartUpTime_us` elapsed, then `OPAMP_STATE_READY`)
+>   and `OpAmp_Set_Calibration` starts a calibration, which `OpAmp_Task` advances (state `OPAMP_STATE_CALIBRATING`). The
+>   default start-up time is 4 us (DS14053: tWAKEUP of the amplifier is 3.2 us at most in the normal and 2.8 us in the
+>   high-speed mode, rounded up); every trimming code is verified for 50 us (tTRIM of DS15167, the minimum time to verify each
+>   code). `OpAmp_Init` returns an error when the cycle counter does not run (`Dwt_Get_State`): the application initializes
+>   `Dwt` (`Dwt_Init` with the cycle counter active) and the clock (`Rcc_Init`, which sets `SystemCoreClock`) first. The
+>   configuration item `TaskPeriod_us` of the earlier version does not exist any more. Limits: `Dwt_Reset_CycleCounter` shall
+>   not be called while an amplifier starts or is calibrated; when the counter stops (Sleep, Stop) the wait gets longer, never
+>   shorter; when `Dwt` is deinitialized during a wait, the wait does not end.
+> - **Calibration.** Binary search of the lowest code at which `CALOUT` is reset, first the NMOS pair (`CALSEL` = 11), then the
+>   PMOS pair (`CALSEL` = 01), for the speed mode of the amplifier. A failing search restores the trimming registers and the
+>   trimming source; a successful one selects `OPAMP_TRIM_USER`. Added: `OpAmp_Get_CalibrationResult` (none, running, done,
+>   failed) and `OpAmp_Get_TrimmingSource`. The trimming codes are those of the present speed mode; `opAmp_Config_t::Trimming`
+>   is written at `OpAmp_Init` when the source is `OPAMP_TRIM_USER`.
+> - **ADC connection.** The output is permanently routed to the ADC (the Adc module selects the channel), so there is no
+>   register: `OPAMP_FUNCTION_ACTIVE` is the only accepted value of `AdcConnection`, `OpAmp_Get_AdcConnection` returns it.
+> - **Lock.** The amplifier has no lock register: `OpAmp_Set_Lock` and `OpAmp_Get_LockState` return `OPAMP_REQUEST_ERROR`, the
+>   configuration with `Lock = OPAMP_FUNCTION_ACTIVE` is rejected.
+> - **Gain codes.** Only the plain codes of the PGA (`PGA_GAIN` = 0000 to 0011 and 1000 to 1011) are used; the codes with the
+>   filtering node (01xx, 11xx) are not part of this version. The inverting gain steps are -1 / -3 / -7 / -15 (not -1 ... -15
+>   in steps of one).
+> - **Changes.** `OpAmp_Set_Mode`, `OpAmp_Set_Gain`, `OpAmp_Set_InputPlus`, `OpAmp_Set_InputMinus` and `OpAmp_Set_SpeedMode`
+>   work on a disabled amplifier only; `OpAmp_Set_Mode` sets the inverting input and the gain of the mode to their defaults
+>   (INM0 or the internal feedback, the lowest gain). The trimming can be written while the amplifier is enabled.
+> - **Lines without the amplifier.** STM32H523 / H533 / H543 / H553 / H562 / H563 / H573 have no `OPAMP1`: every function checks
+>   the CMSIS definition, returns `OPAMP_REQUEST_ERROR` and suppresses the parameters.
+> - **Errata.** No OPAMP erratum is listed in the errata sheet of STM32H503 (ES0561); an errata sheet of the STM32H5E / H5F
+>   lines was not available (not verified).
 
 ---
 
@@ -86,7 +134,7 @@ master.
 
 | Family | Branch | Amplifiers | Status |
 |---|---|---|---|
-| STM32H5 | `Dev/STM32H5` | `OPAMP1` on STM32H503 and the H5E / H5F lines: rail-to-rail inputs, standalone, follower, PGA with the non-inverting gain 2 / 4 / 8 / 16 and the inverting gain -1 ... -15, factory and user trimming, high-speed mode, the non-inverting input from the pin or the DAC output, the output to the ADC | planned (first) |
+| STM32H5 | `Dev/STM32H5` | `OPAMP1` on STM32H503 and the H5E / H5F lines: rail-to-rail inputs, standalone, follower, PGA with the non-inverting gain 2 / 4 / 8 / 16 and the inverting gain -1 / -3 / -7 / -15, factory and application trimming, high-speed mode, the non-inverting input from the pin or the DAC output, the output to the ADC; no amplifier on the other STM32H5 lines, no lock | implemented |
 | STM32G4 | `Dev/STM32G4` | `OPAMP1` ... `OPAMP6`, PGA with the higher gains, the connection to the ADC and the filtering inputs | planned |
 | STM32L4 | `Dev/STM32L4` | `OPAMP1`, `OPAMP2`, PGA | planned |
 | STM32H7 | `Dev/STM32H7` | `OPAMP1`, `OPAMP2` | planned |
@@ -207,6 +255,7 @@ opAmpConfig.InputPlus = OPAMP_INPUT_PLUS_DAC_OUT1;             /* the DAC output
 
 - **Rcc** - peripheral clock and reset
 - **Gpio** - input and output pins in the analog mode
+- **Dwt** - cycle counter as the time base of the start-up and calibration waits (`Core/Dwt`)
 - **Dac** - the DAC output as the non-inverting input (configured by its own module)
 - **Adc** - the converter of the internal output channel (configured by its own module)
 - **RAL (Register Abstraction Layer)** - used internally to access the registers
