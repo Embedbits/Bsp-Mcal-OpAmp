@@ -11,16 +11,16 @@
  * every non-inverting gain of the PGA that fits the range of the DAC buffer, the high-speed mode and the offset
  * before and after the calibration.
  *
- * Used resources: OPAMP1, DAC1 output 1 (connected inside the chip to the non-inverting input), ADC1 (reads the
- * output pad of the amplifier), SysTick.
+ * Used resources: OPAMP1, DAC1 output 1 (connected to the on-chip peripherals only: the non-inverting input of the
+ * amplifier through VP_SEL = 01; its pad PA4 is not driven), ADC1 (reads the output pad of the amplifier), SysTick,
+ * DWT cycle counter (time base of the waits of the module, OpAmp_Init checks that it runs).
  *
  * \note Fixture feature OPAMP_OUT (IT_FEATURE_OPAMP_OUT): the output pin of the amplifier (PA7 on STM32H503, PB1 on
  *       the STM32H5E / H5F lines) is not loaded by the board, so the ADC reads the output of the amplifier. The
  *       tests which measure the output run on the boards with the fixture feature (or without the fixture
  *       definition) and are ignored on the others. The tests of the configuration and of the start-up need no wiring.
  *
- * \note Not run on hardware by this agent (no board access): compiled and linked only, see the module report.
- *       The ADC reads the output through its pin channel, the amplifier supply and the DAC share the analog
+ * \note The ADC reads the output through its pin channel, the amplifier supply and the DAC share the analog
  *       supply, so the comparison is made in the units of the converter (no reference voltage is needed).
  */
 
@@ -30,6 +30,7 @@
 #include "OpAmp_Port.h"                     /* Module under test              */
 #include "Dac_Port.h"                       /* Stimulus of the amplifier      */
 #include "Adc_Port.h"                       /* Measurement of the output      */
+#include "Dwt_Port.h"                       /* Time base of the module waits  */
 #include "Rcc_Port.h"                       /* SysTick interval               */
 #include "Nvic_Port.h"                      /* SysTick handler                */
 /* ============================= TYPEDEFS =================================== */
@@ -158,10 +159,17 @@ static volatile uint32_t    itOpAmp_AdcErrorCnt;
 void setUp( void )
 {
 #if defined(OPAMP1)
+    dwt_Config_t dwtConfig;
+
     itOpAmp_TickCnt         = 0u;
     itOpAmp_AdcCompleteCnt  = 0u;
     itOpAmp_AdcErrorCnt     = 0u;
     itOpAmp_AdcBuffer[ 0u ] = IT_OPAMP_ADC_PATTERN;
+
+    /* The waits of the module are measured by the cycle counter (OpAmp_Init checks that it runs) */
+    TEST_ASSERT_EQUAL( DWT_REQUEST_OK, Dwt_Get_DefaultConfig( &dwtConfig ) );
+    dwtConfig.CycleCounterState = DWT_FUNCTION_ACTIVE;
+    TEST_ASSERT_EQUAL( DWT_REQUEST_OK, Dwt_Init( &dwtConfig ) );
 #endif
 }
 
@@ -551,12 +559,13 @@ static void ItOpAmp_Require_Output( void )
 }
 
 
-/** \brief Initializes the DAC with the default configuration (output 1 buffered, active) */
+/** \brief Initializes the DAC: output 1 connected to the on-chip peripherals only (the pad is not driven) */
 static void ItOpAmp_Init_Dac( void )
 {
     dac_Config_t config;
 
     TEST_ASSERT_EQUAL( DAC_REQUEST_OK, Dac_Get_DefaultConfig( &config ) );
+    config.PeriphConfig[ IT_OPAMP_DAC_PERIPH ].Channels[ IT_OPAMP_DAC_CHANNEL ].OutputMode = DAC_OUTPUT_INTERNAL;
     TEST_ASSERT_EQUAL( DAC_REQUEST_OK, Dac_Init( &config ) );
 }
 

@@ -24,6 +24,7 @@ IntegrationTesting_Add_Test(
                     OpAmp_Lib
                     Dac_Lib             # Stimulus of the non-inverting input
                     Adc_Lib             # Measurement of the output
+                    Dwt_Lib             # Cycle counter (time base of the waits of the module)
                     Rcc_Lib             # SysTick interval
     TIMEOUT         60
 )

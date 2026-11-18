@@ -18,7 +18,10 @@ the implementation.
 > follower, the PGA (non-inverting gain 2 / 4 / 8 / 16, inverting gain -1 / -3 / -7 / -15), the input selection, the speed
 > mode, the trimming and the offset calibration against RM0492 chapter 23 and RM0517 chapter 34. Unit tests pass on the
 > 12 STM32H5 device lines (the 7 lines without `OPAMP1` check that every function returns `OPAMP_REQUEST_ERROR`).
-> Integration tests compile and link (probe-rs), they were not run on hardware (no board access).
+> Integration tests (probe-rs) on NUCLEO-H503RB: the 3 cases of the configuration and of the start-up pass, the 4 cases
+> which measure the output pad PA7 need the fixture feature `OPAMP_OUT` and are ignored without it; built with
+> `OPAMP_OUT` all 7 cases pass (follower, PGA gains, high-speed mode, calibration). The firmware builds for the lines
+> STM32H5E4 / H5E5 / H5F4 / H5F5 (no board).
 >
 > **STM32H5 specifics and deviations from the proposal above** (the family branches of the other families follow the
 > same interface, see the notes):
