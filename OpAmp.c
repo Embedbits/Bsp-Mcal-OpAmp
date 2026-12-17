@@ -104,7 +104,7 @@ static opAmp_RequestState_t OpAmp_Find_InputMinus    ( uint32_t vmSel, opAmp_Inp
 static opAmp_SpeedMode_t    OpAmp_Read_SpeedMode     ( opAmp_PeriphId_t periphId );
 static opAmp_RequestState_t OpAmp_Read_Mode          ( opAmp_PeriphId_t periphId, opAmp_Mode_t * const mode );
 static opAmp_RequestState_t OpAmp_Check_TimeBase     ( void );
-static void                 OpAmp_Start_Wait         ( opAmp_PeriphId_t periphId, opAmp_Time_us_t waitTime_us );
+static void                 OpAmp_Start_Wait         ( opAmp_PeriphId_t periphId, opAmp_Time_us_t waitTimeUs );
 static opAmp_FlagState_t    OpAmp_Get_WaitOver       ( opAmp_PeriphId_t periphId );
 static opAmp_RequestState_t OpAmp_Write_CalCode      ( opAmp_PeriphId_t periphId );
 static opAmp_RequestState_t OpAmp_Start_CalPair      ( opAmp_PeriphId_t periphId, opAmp_Pair_t pair );
@@ -122,13 +122,13 @@ static void                 OpAmp_Task_Calibrating   ( opAmp_PeriphId_t periphId
  */
 static opAmp_RuntimeData_t opAmp_Data[ OPAMP_PERIPH_CNT ];
 
-_Static_assert( ( 0u == OPAMP_FUNCTION_INACTIVE ) &&
-                ( 0u == OPAMP_STATE_DISABLED    ) &&
-                ( 0u == OPAMP_CALIBRATION_NONE  ) &&
-                ( 0u == OPAMP_CAL_STEP_IDLE     ) &&
-                ( 0u == OPAMP_SPEED_NORMAL      ) &&
-                ( 0u == OPAMP_TRIM_FACTORY      ),
-                "OpAmp: the zero initialised run-time data must hold the reset items." );
+/* The zero initialised run-time data must hold the reset items */
+_Static_assert( 0u == OPAMP_FUNCTION_INACTIVE, "OpAmp: OPAMP_FUNCTION_INACTIVE is not zero." );
+_Static_assert( 0u == OPAMP_STATE_DISABLED,    "OpAmp: OPAMP_STATE_DISABLED is not zero." );
+_Static_assert( 0u == OPAMP_CALIBRATION_NONE,  "OpAmp: OPAMP_CALIBRATION_NONE is not zero." );
+_Static_assert( 0u == OPAMP_CAL_STEP_IDLE,     "OpAmp: OPAMP_CAL_STEP_IDLE is not zero." );
+_Static_assert( 0u == OPAMP_SPEED_NORMAL,      "OpAmp: OPAMP_SPEED_NORMAL is not zero." );
+_Static_assert( 0u == OPAMP_TRIM_FACTORY,      "OpAmp: OPAMP_TRIM_FACTORY is not zero." );
 
 
 /** \brief Register field value of every gain, indexed by opAmp_Gain_t (OPAMP_GAIN_UNUSED writes the code 0) */
@@ -250,7 +250,7 @@ opAmp_ModuleVersion_t OpAmp_Get_ModuleVersion( void )
  *        \ref OPAMP_REQUEST_ERROR is returned and nothing is changed. A failure of a later step
  *        deinitializes the amplifier (\ref OpAmp_Deinit) and returns \ref OPAMP_REQUEST_ERROR.
  *
- * \param opAmpConfig [in]: Pointer to the configuration, see \ref opAmp_Config_t. Must not be NULL.
+ * \param opAmpConfig [in]: Pointer to the configuration, see \ref opAmp_Config_t. Must not be OPAMP_NULL_PTR.
  *
  * \return Function processing state. Returns \ref OPAMP_REQUEST_OK if request
  *         was processed without problems. Otherwise returns \ref OPAMP_REQUEST_ERROR.
@@ -283,9 +283,9 @@ opAmp_RequestState_t OpAmp_Init( const opAmp_Config_t * const opAmpConfig )
 
                 data->Used           = OPAMP_FUNCTION_ACTIVE;
                 data->State          = OPAMP_STATE_DISABLED;
-                data->StartUpTime_us = opAmpConfig->StartUpTime_us;
+                data->StartUpTimeUs  = opAmpConfig->StartUpTimeUs;
                 data->WaitStartCycle = 0u;
-                data->WaitTime_us    = 0u;
+                data->WaitTimeUs     = 0u;
                 data->CalResult      = OPAMP_CALIBRATION_NONE;
                 data->CalStep        = OPAMP_CAL_STEP_IDLE;
             }
@@ -339,9 +339,9 @@ opAmp_RequestState_t OpAmp_Deinit( opAmp_PeriphId_t periphId )
 
         opAmp_Data[ periphId ].Used           = OPAMP_FUNCTION_INACTIVE;
         opAmp_Data[ periphId ].State          = OPAMP_STATE_DISABLED;
-        opAmp_Data[ periphId ].StartUpTime_us = 0u;
+        opAmp_Data[ periphId ].StartUpTimeUs  = 0u;
         opAmp_Data[ periphId ].WaitStartCycle = 0u;
-        opAmp_Data[ periphId ].WaitTime_us    = 0u;
+        opAmp_Data[ periphId ].WaitTimeUs     = 0u;
         opAmp_Data[ periphId ].CalResult      = OPAMP_CALIBRATION_NONE;
         opAmp_Data[ periphId ].CalStep        = OPAMP_CAL_STEP_IDLE;
 
@@ -416,7 +416,7 @@ void OpAmp_Task( void )
  * INP0, inverting input INM0, output pin), normal speed mode, factory trimming, the ADC connection, no lock,
  * start-up time of 4 us.
  *
- * \param opAmpConfig [out]: Pointer to store the default configuration. Must not be NULL.
+ * \param opAmpConfig [out]: Pointer to store the default configuration. Must not be OPAMP_NULL_PTR.
  *
  * \return Function processing state. Returns \ref OPAMP_REQUEST_OK if request
  *         was processed without problems. Otherwise returns \ref OPAMP_REQUEST_ERROR.
@@ -440,7 +440,7 @@ opAmp_RequestState_t OpAmp_Get_DefaultConfig( opAmp_Config_t * const opAmpConfig
         opAmpConfig->Trimming.Pmos  = 0u;
         opAmpConfig->OutputPin      = OPAMP_OUTPUT_PIN_DEFAULT;
         opAmpConfig->Lock           = OPAMP_FUNCTION_INACTIVE;
-        opAmpConfig->StartUpTime_us = OPAMP_STARTUP_TIME_DEFAULT_US;
+        opAmpConfig->StartUpTimeUs  = OPAMP_STARTUP_TIME_DEFAULT_US;
         retState                    = OPAMP_REQUEST_OK;
     }
     else
@@ -487,7 +487,7 @@ opAmp_RequestState_t OpAmp_Set_PeriphActive( opAmp_PeriphId_t periphId )
             if( OPAMP_REQUEST_OK == retState )
             {
                 opAmp_Data[ periphId ].State = OPAMP_STATE_STARTING;
-                OpAmp_Start_Wait( periphId, opAmp_Data[ periphId ].StartUpTime_us );
+                OpAmp_Start_Wait( periphId, opAmp_Data[ periphId ].StartUpTimeUs );
             }
             else
             {
@@ -550,7 +550,7 @@ opAmp_RequestState_t OpAmp_Set_PeriphInactive( opAmp_PeriphId_t periphId )
         if( OPAMP_REQUEST_OK == retState )
         {
             opAmp_Data[ periphId ].State       = OPAMP_STATE_DISABLED;
-            opAmp_Data[ periphId ].WaitTime_us = 0u;
+            opAmp_Data[ periphId ].WaitTimeUs  = 0u;
         }
         else
         {
@@ -578,7 +578,7 @@ opAmp_RequestState_t OpAmp_Set_PeriphInactive( opAmp_PeriphId_t periphId )
  * and calibration waits kept by the module (an amplifier enabled outside of the module is reported ready).
  *
  * \param periphId   [in]  : Amplifier identification, value from \ref opAmp_PeriphId_t
- * \param opAmpState [out] : State of the amplifier, see \ref opAmp_State_t. Must not be NULL.
+ * \param opAmpState [out] : State of the amplifier, see \ref opAmp_State_t. Must not be OPAMP_NULL_PTR.
  *
  * \return Function processing state. Returns \ref OPAMP_REQUEST_OK if request
  *         was processed without problems. Otherwise returns \ref OPAMP_REQUEST_ERROR (amplifier not initialized).
@@ -734,7 +734,7 @@ opAmp_RequestState_t OpAmp_Set_Mode( opAmp_PeriphId_t periphId, opAmp_Mode_t mod
  * \brief Reads the function of the amplifier from the registers.
  *
  * \param periphId [in]  : Amplifier identification, value from \ref opAmp_PeriphId_t
- * \param mode     [out] : Function of the amplifier, see \ref opAmp_Mode_t. Must not be NULL.
+ * \param mode     [out] : Function of the amplifier, see \ref opAmp_Mode_t. Must not be OPAMP_NULL_PTR.
  *
  * \return Function processing state. Returns \ref OPAMP_REQUEST_OK if request
  *         was processed without problems. Otherwise returns \ref OPAMP_REQUEST_ERROR (amplifier not initialized).
@@ -829,7 +829,7 @@ opAmp_RequestState_t OpAmp_Set_Gain( opAmp_PeriphId_t periphId, opAmp_Gain_t gai
  *
  * \param periphId [in]  : Amplifier identification, value from \ref opAmp_PeriphId_t
  * \param gain     [out] : Gain, see \ref opAmp_Gain_t, \ref OPAMP_GAIN_UNUSED outside of the PGA modes.
- *                         Must not be NULL.
+ *                         Must not be OPAMP_NULL_PTR.
  *
  * \return Function processing state. Returns \ref OPAMP_REQUEST_OK if request
  *         was processed without problems. Otherwise returns \ref OPAMP_REQUEST_ERROR (amplifier not initialized,
@@ -958,7 +958,7 @@ opAmp_RequestState_t OpAmp_Set_InputPlus( opAmp_PeriphId_t periphId, opAmp_Input
  * \brief Reads the source of the non-inverting input from the registers.
  *
  * \param periphId  [in]  : Amplifier identification, value from \ref opAmp_PeriphId_t
- * \param inputPlus [out] : Source of the non-inverting input, see \ref opAmp_InputPlus_t. Must not be NULL.
+ * \param inputPlus [out] : Source of the non-inverting input, see \ref opAmp_InputPlus_t. Must not be OPAMP_NULL_PTR.
  *
  * \return Function processing state. Returns \ref OPAMP_REQUEST_OK if request
  *         was processed without problems. Otherwise returns \ref OPAMP_REQUEST_ERROR (amplifier not initialized,
@@ -1086,7 +1086,7 @@ opAmp_RequestState_t OpAmp_Set_InputMinus( opAmp_PeriphId_t periphId, opAmp_Inpu
  * \param periphId   [in]  : Amplifier identification, value from \ref opAmp_PeriphId_t
  * \param inputMinus [out] : Source of the inverting input, see \ref opAmp_InputMinus_t - the pin selected by VM_SEL
  *                           of the standalone amplifier, the pin INM0 of the inverting PGA, the internal feedback
- *                           of the other modes. Must not be NULL.
+ *                           of the other modes. Must not be OPAMP_NULL_PTR.
  *
  * \return Function processing state. Returns \ref OPAMP_REQUEST_OK if request
  *         was processed without problems. Otherwise returns \ref OPAMP_REQUEST_ERROR (amplifier not initialized,
@@ -1192,7 +1192,7 @@ opAmp_RequestState_t OpAmp_Set_SpeedMode( opAmp_PeriphId_t periphId, opAmp_Speed
  * \brief Reads the speed mode of the amplifier from the register.
  *
  * \param periphId  [in]  : Amplifier identification, value from \ref opAmp_PeriphId_t
- * \param speedMode [out] : Speed mode, see \ref opAmp_SpeedMode_t. Must not be NULL.
+ * \param speedMode [out] : Speed mode, see \ref opAmp_SpeedMode_t. Must not be OPAMP_NULL_PTR.
  *
  * \return Function processing state. Returns \ref OPAMP_REQUEST_OK if request
  *         was processed without problems. Otherwise returns \ref OPAMP_REQUEST_ERROR (amplifier not initialized).
@@ -1269,7 +1269,7 @@ opAmp_RequestState_t OpAmp_Set_AdcConnection( opAmp_PeriphId_t periphId, opAmp_F
  *
  * \param periphId      [in]  : Amplifier identification, value from \ref opAmp_PeriphId_t
  * \param adcConnection [out] : Connection of the output to the ADC, always \ref OPAMP_FUNCTION_ACTIVE.
- *                              Must not be NULL.
+ *                              Must not be OPAMP_NULL_PTR.
  *
  * \return Function processing state. Returns \ref OPAMP_REQUEST_OK if request
  *         was processed without problems. Otherwise returns \ref OPAMP_REQUEST_ERROR (amplifier not initialized).
@@ -1408,7 +1408,7 @@ opAmp_RequestState_t OpAmp_Set_Calibration( opAmp_PeriphId_t periphId )
  *
  * \param periphId          [in]  : Amplifier identification, value from \ref opAmp_PeriphId_t
  * \param calibrationResult [out] : Result of the last calibration, see \ref opAmp_CalibrationResult_t.
- *                                  Must not be NULL.
+ *                                  Must not be OPAMP_NULL_PTR.
  *
  * \return Function processing state. Returns \ref OPAMP_REQUEST_OK if request
  *         was processed without problems. Otherwise returns \ref OPAMP_REQUEST_ERROR (amplifier not initialized).
@@ -1448,7 +1448,8 @@ opAmp_RequestState_t OpAmp_Get_CalibrationResult( opAmp_PeriphId_t periphId,
  * The codes can be stored by the application and written back by \ref OpAmp_Set_Trimming after a reset.
  *
  * \param periphId [in]  : Amplifier identification, value from \ref opAmp_PeriphId_t
- * \param trimming [out] : Trimming codes of both differential pairs, see \ref opAmp_Trimming_t. Must not be NULL.
+ * \param trimming [out] : Trimming codes of both differential pairs, see \ref opAmp_Trimming_t. Must not be
+ *                         OPAMP_NULL_PTR.
  *
  * \return Function processing state. Returns \ref OPAMP_REQUEST_OK if request
  *         was processed without problems. Otherwise returns \ref OPAMP_REQUEST_ERROR (amplifier not initialized).
@@ -1492,7 +1493,8 @@ opAmp_RequestState_t OpAmp_Get_Trimming( opAmp_PeriphId_t periphId, opAmp_Trimmi
  *        \ref OPAMP_TRIM_CODE_MAX, otherwise \ref OPAMP_REQUEST_ERROR is returned and nothing changes.
  *
  * \param periphId [in]: Amplifier identification, value from \ref opAmp_PeriphId_t
- * \param trimming [in]: Trimming codes of both differential pairs, see \ref opAmp_Trimming_t. Must not be NULL.
+ * \param trimming [in]: Trimming codes of both differential pairs, see \ref opAmp_Trimming_t. Must not be
+ *                       OPAMP_NULL_PTR.
  *
  * \return Function processing state. Returns \ref OPAMP_REQUEST_OK if request
  *         was processed without problems. Otherwise returns \ref OPAMP_REQUEST_ERROR.
@@ -1574,7 +1576,7 @@ opAmp_RequestState_t OpAmp_Set_TrimmingSource( opAmp_PeriphId_t periphId, opAmp_
  * \brief Reads the source of the offset trimming from the register.
  *
  * \param periphId       [in]  : Amplifier identification, value from \ref opAmp_PeriphId_t
- * \param trimmingSource [out] : Source of the trimming, see \ref opAmp_TrimmingSource_t. Must not be NULL.
+ * \param trimmingSource [out] : Source of the trimming, see \ref opAmp_TrimmingSource_t. Must not be OPAMP_NULL_PTR.
  *
  * \return Function processing state. Returns \ref OPAMP_REQUEST_OK if request
  *         was processed without problems. Otherwise returns \ref OPAMP_REQUEST_ERROR (amplifier not initialized).
@@ -2015,7 +2017,7 @@ static opAmp_RequestState_t OpAmp_Check_Config( const opAmp_Config_t * const opA
         ( OPAMP_OUTPUT_PIN_CNT      >  opAmpConfig->OutputPin      ) &&
         ( OPAMP_FUNCTION_ACTIVE     == opAmpConfig->AdcConnection  ) &&
         ( OPAMP_FUNCTION_INACTIVE   == opAmpConfig->Lock           ) &&
-        ( OPAMP_TIME_MAX_US         >= opAmpConfig->StartUpTime_us )    )
+        ( OPAMP_TIME_MAX_US         >= opAmpConfig->StartUpTimeUs  )    )
     {
         const opAmp_RequestState_t modeState = OpAmp_Check_Combination( opAmpConfig->Mode,
                                                                           opAmpConfig->Gain,
@@ -2466,12 +2468,12 @@ static opAmp_RequestState_t OpAmp_Check_TimeBase( void )
  * \brief Starts a wait: stores the value of the cycle counter and the length of the wait.
  *
  * \param periphId     [in]: Amplifier identification
- * \param waitTime_us  [in]: Length of the wait, in microseconds
+ * \param waitTimeUs  [in]: Length of the wait, in microseconds
  */
-static void OpAmp_Start_Wait( opAmp_PeriphId_t periphId, opAmp_Time_us_t waitTime_us )
+static void OpAmp_Start_Wait( opAmp_PeriphId_t periphId, opAmp_Time_us_t waitTimeUs )
 {
     opAmp_Data[ periphId ].WaitStartCycle = Dwt_Get_CycleCounter();
-    opAmp_Data[ periphId ].WaitTime_us    = waitTime_us;
+    opAmp_Data[ periphId ].WaitTimeUs     = waitTimeUs;
 }
 
 
@@ -2493,7 +2495,7 @@ static opAmp_FlagState_t OpAmp_Get_WaitOver( opAmp_PeriphId_t periphId )
     const dwt_RequestState_t    dwtReq  = Dwt_Get_ElapsedTime_us( data->WaitStartCycle, &elapsed );
 
     if( ( DWT_REQUEST_OK == dwtReq  ) &&
-        ( data->WaitTime_us <= elapsed ) )
+        ( data->WaitTimeUs <= elapsed ) )
     {
         flag = OPAMP_FLAG_SET;
     }
@@ -2631,7 +2633,7 @@ static void OpAmp_Restore_Calibration( opAmp_PeriphId_t periphId )
 
     data->CalStep     = OPAMP_CAL_STEP_IDLE;
     data->CalResult   = OPAMP_CALIBRATION_FAILED;
-    data->WaitTime_us = 0u;
+    data->WaitTimeUs  = 0u;
     data->State       = OPAMP_STATE_READY;
 }
 
@@ -2730,7 +2732,7 @@ static void OpAmp_Task_Calibrating( opAmp_PeriphId_t periphId )
             {
                 data->CalStep     = OPAMP_CAL_STEP_IDLE;
                 data->CalResult   = OPAMP_CALIBRATION_DONE;
-                data->WaitTime_us = 0u;
+                data->WaitTimeUs  = 0u;
                 data->State       = OPAMP_STATE_READY;
             }
             else

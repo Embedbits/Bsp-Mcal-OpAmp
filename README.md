@@ -38,7 +38,7 @@ the implementation.
 >   every trimming code. The waits are measured in time with the cycle counter of the `Dwt` module (`Dwt_Get_CycleCounter` at
 >   the start of the wait, `Dwt_Get_ElapsedTime_us` in `OpAmp_Task`), so their length does not depend on how often
 >   `OpAmp_Task` is called; the task only has to be called often enough to react soon after the wait. `OpAmp_Set_PeriphActive`
->   returns at once (state `OPAMP_STATE_STARTING` until `opAmp_Config_t::StartUpTime_us` elapsed, then `OPAMP_STATE_READY`)
+>   returns at once (state `OPAMP_STATE_STARTING` until `opAmp_Config_t::StartUpTimeUs` elapsed, then `OPAMP_STATE_READY`)
 >   and `OpAmp_Set_Calibration` starts a calibration, which `OpAmp_Task` advances (state `OPAMP_STATE_CALIBRATING`). The
 >   default start-up time is 4 us (DS14053: tWAKEUP of the amplifier is 3.2 us at most in the normal and 2.8 us in the
 >   high-speed mode, rounded up); every trimming code is verified for 50 us (tTRIM of DS15167, the minimum time to verify each

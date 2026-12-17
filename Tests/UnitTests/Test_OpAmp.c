@@ -453,12 +453,12 @@ void Ut_OpAmp_AllFunctions_LineWithoutOpAmp_ReturnError( void )
 /**
  * \brief   OpAmp_Get_DefaultConfig() fills the default configuration.
  *
- * \details Reads the default configuration, then calls the function with NULL.
+ * \details Reads the default configuration, then calls the function with OPAMP_NULL_PTR.
  *
  * \par Expected results
  * - OPAMP_REQUEST_OK, the standalone amplifier on the pins of the reset state (INP0, INM0, output pin), no gain,
  *   normal speed mode, ADC connection, factory trimming with zero codes, no lock, start-up time of 4 us.
- * - NULL pointer: OPAMP_REQUEST_ERROR.
+ * - OPAMP_NULL_PTR pointer: OPAMP_REQUEST_ERROR.
  */
 void Ut_OpAmp_Get_DefaultConfig_ReturnsDefaults( void )
 {
@@ -479,9 +479,9 @@ void Ut_OpAmp_Get_DefaultConfig_ReturnsDefaults( void )
     TEST_ASSERT_EQUAL_UINT8( 0u, config.Trimming.Pmos );
     TEST_ASSERT_EQUAL( utOpAmp_OutCaseLut[ UT_OPAMP_OUT_CASE ].Item, config.OutputPin );
     TEST_ASSERT_EQUAL( OPAMP_FUNCTION_INACTIVE, config.Lock );
-    TEST_ASSERT_EQUAL_UINT32( UT_OPAMP_START_UP_US, config.StartUpTime_us );
+    TEST_ASSERT_EQUAL_UINT32( UT_OPAMP_START_UP_US, config.StartUpTimeUs );
 
-    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_DefaultConfig( NULL ) );
+    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_DefaultConfig( OPAMP_NULL_PTR ) );
 #else
     TEST_IGNORE_MESSAGE( "MCU without OPAMP1" );
 #endif
@@ -708,9 +708,9 @@ void Ut_OpAmp_Init_FactoryTrimming_LeavesTrimmingRegisters( void )
 
 
 /**
- * \brief   OpAmp_Init() rejects a NULL pointer and items out of the lists.
+ * \brief   OpAmp_Init() rejects an OPAMP_NULL_PTR pointer and items out of the lists.
  *
- * \details Presets OPAMP1_CSR with a pattern, calls OpAmp_Init() with NULL and with every item of the
+ * \details Presets OPAMP1_CSR with a pattern, calls OpAmp_Init() with OPAMP_NULL_PTR and with every item of the
  *          configuration in turn out of its list (no RCC and no GPIO call is expected).
  *
  * \par Expected results
@@ -725,7 +725,7 @@ void Ut_OpAmp_Init_InvalidItems_RejectedBeforeWrite( void )
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_OK, OpAmp_Get_DefaultConfig( &config ) );
 
     OPAMP1->CSR = UT_OPAMP_CSR_SENTINEL;
-    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Init( NULL ) );
+    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Init( OPAMP_NULL_PTR ) );
     TEST_ASSERT_EQUAL_HEX32( UT_OPAMP_CSR_SENTINEL, OPAMP1->CSR );
 
     config.PeriphId = OPAMP_PERIPH_CNT;
@@ -856,7 +856,7 @@ void Ut_OpAmp_Init_InvalidRequestsTimesAndCodes_RejectedBeforeWrite( void )
 
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_OK, OpAmp_Get_DefaultConfig( &config ) );
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_OK, OpAmp_Get_DefaultConfig( &config ) );
-    config.StartUpTime_us = UT_OPAMP_TIME_TOO_LONG_US;
+    config.StartUpTimeUs  = UT_OPAMP_TIME_TOO_LONG_US;
     UtOpAmp_Check_InitRejected( &config );
 
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_OK, OpAmp_Get_DefaultConfig( &config ) );
@@ -870,7 +870,7 @@ void Ut_OpAmp_Init_InvalidRequestsTimesAndCodes_RejectedBeforeWrite( void )
     UtOpAmp_Check_InitRejected( &config );
 
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_OK, OpAmp_Get_DefaultConfig( &config ) );
-    config.StartUpTime_us = UT_OPAMP_TIME_MAX_US;
+    config.StartUpTimeUs  = UT_OPAMP_TIME_MAX_US;
     UtOpAmp_Expect_InitClock();
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_OK, OpAmp_Init( &config ) );
 #else
@@ -1106,7 +1106,7 @@ void Ut_OpAmp_Task_StartUpTime_FollowsTimeNotCallCount( void )
 
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_OK, OpAmp_Get_DefaultConfig( &config ) );
 
-    config.StartUpTime_us = UT_OPAMP_WAIT_TIME_US;
+    config.StartUpTimeUs  = UT_OPAMP_WAIT_TIME_US;
     UtOpAmp_Init_Module( &config );
     UtOpAmp_Advance_Time( UT_OPAMP_WAIT_TIME_US );
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_OK, OpAmp_Set_PeriphActive( OPAMP_PERIPH_1 ) );
@@ -1120,7 +1120,7 @@ void Ut_OpAmp_Task_StartUpTime_FollowsTimeNotCallCount( void )
     TEST_ASSERT_EQUAL( OPAMP_STATE_READY, UtOpAmp_Get_State() );
 
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_OK, OpAmp_Set_PeriphInactive( OPAMP_PERIPH_1 ) );
-    config.StartUpTime_us = UT_OPAMP_START_UP_US;
+    config.StartUpTimeUs  = UT_OPAMP_START_UP_US;
     UtOpAmp_Init_Module( &config );
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_OK, OpAmp_Set_PeriphActive( OPAMP_PERIPH_1 ) );
     UtOpAmp_Run_Tasks( UT_OPAMP_MANY_CALLS );
@@ -1130,7 +1130,7 @@ void Ut_OpAmp_Task_StartUpTime_FollowsTimeNotCallCount( void )
     TEST_ASSERT_EQUAL( OPAMP_STATE_READY, UtOpAmp_Get_State() );
 
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_OK, OpAmp_Set_PeriphInactive( OPAMP_PERIPH_1 ) );
-    config.StartUpTime_us = 0u;
+    config.StartUpTimeUs  = 0u;
     UtOpAmp_Init_Module( &config );
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_OK, OpAmp_Set_PeriphActive( OPAMP_PERIPH_1 ) );
     TEST_ASSERT_EQUAL( OPAMP_STATE_STARTING, UtOpAmp_Get_State() );
@@ -1304,7 +1304,7 @@ void Ut_OpAmp_Set_PeriphInactive_DisableNotKept_ReturnsError( void )
  *
  * \par Expected results
  * - OPAMP_STATE_DISABLED for the disabled amplifier, OPAMP_STATE_READY for the one enabled outside of the module.
- * - NULL pointer and invalid instance: OPAMP_REQUEST_ERROR, the output stays unchanged.
+ * - OPAMP_NULL_PTR pointer and invalid instance: OPAMP_REQUEST_ERROR, the output stays unchanged.
  */
 void Ut_OpAmp_Get_PeriphState_DisabledExternalAndInvalid_ReturnsState( void )
 {
@@ -1321,7 +1321,7 @@ void Ut_OpAmp_Get_PeriphState_DisabledExternalAndInvalid_ReturnsState( void )
     TEST_ASSERT_EQUAL( OPAMP_STATE_READY, state );
 
     state = OPAMP_STATE_CNT;
-    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_PeriphState( OPAMP_PERIPH_1, NULL ) );
+    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_PeriphState( OPAMP_PERIPH_1, OPAMP_NULL_PTR ) );
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_PeriphState( OPAMP_PERIPH_CNT, &state ) );
     TEST_ASSERT_EQUAL( OPAMP_STATE_CNT, state );
 #else
@@ -1504,7 +1504,7 @@ void Ut_OpAmp_Set_Mode_GpioFails_ReturnsErrorWithoutWrite( void )
  *
  * \par Expected results
  * - Standalone, standalone, follower, non-inverting PGA, inverting PGA.
- * - NULL pointer, invalid instance and a module which is not initialized: OPAMP_REQUEST_ERROR.
+ * - OPAMP_NULL_PTR pointer, invalid instance and a module which is not initialized: OPAMP_REQUEST_ERROR.
  */
 void Ut_OpAmp_Get_Mode_RegisterPatterns_ReturnsMode( void )
 {
@@ -1535,7 +1535,7 @@ void Ut_OpAmp_Get_Mode_RegisterPatterns_ReturnsMode( void )
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_OK, OpAmp_Get_Mode( OPAMP_PERIPH_1, &mode ) );
     TEST_ASSERT_EQUAL( OPAMP_MODE_PGA_INVERTING, mode );
 
-    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_Mode( OPAMP_PERIPH_1, NULL ) );
+    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_Mode( OPAMP_PERIPH_1, OPAMP_NULL_PTR ) );
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_Mode( OPAMP_PERIPH_CNT, &mode ) );
 #else
     TEST_IGNORE_MESSAGE( "MCU without OPAMP1" );
@@ -1619,7 +1619,7 @@ void Ut_OpAmp_Set_Gain_WrongModeEnabledInvalid_ReturnError( void )
  * \par Expected results
  * - The code of the filtering node: OPAMP_REQUEST_ERROR, the output stays unchanged.
  * - The standalone mode: OPAMP_GAIN_UNUSED whatever the code is.
- * - NULL pointer, invalid instance and a module which is not initialized: OPAMP_REQUEST_ERROR.
+ * - OPAMP_NULL_PTR pointer, invalid instance and a module which is not initialized: OPAMP_REQUEST_ERROR.
  */
 void Ut_OpAmp_Get_Gain_UnknownCodeAndStandalone_ReturnsErrorAndUnused( void )
 {
@@ -1638,7 +1638,7 @@ void Ut_OpAmp_Get_Gain_UnknownCodeAndStandalone_ReturnsErrorAndUnused( void )
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_OK, OpAmp_Get_Gain( OPAMP_PERIPH_1, &gain ) );
     TEST_ASSERT_EQUAL( OPAMP_GAIN_UNUSED, gain );
 
-    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_Gain( OPAMP_PERIPH_1, NULL ) );
+    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_Gain( OPAMP_PERIPH_1, OPAMP_NULL_PTR ) );
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_Gain( OPAMP_PERIPH_CNT, &gain ) );
 #else
     TEST_IGNORE_MESSAGE( "MCU without OPAMP1" );
@@ -1732,7 +1732,7 @@ void Ut_OpAmp_Set_InputPlus_EnabledInvalidGpioFails_ReturnError( void )
  * \par Expected results
  * - The item of the list for the values 00, 01 and 10, OPAMP_REQUEST_ERROR for the reserved value (output
  *   unchanged).
- * - NULL pointer, invalid instance and a module which is not initialized: OPAMP_REQUEST_ERROR.
+ * - OPAMP_NULL_PTR pointer, invalid instance and a module which is not initialized: OPAMP_REQUEST_ERROR.
  */
 void Ut_OpAmp_Get_InputPlus_RegisterPatterns_ReturnsItemOrError( void )
 {
@@ -1752,7 +1752,7 @@ void Ut_OpAmp_Get_InputPlus_RegisterPatterns_ReturnsItemOrError( void )
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_InputPlus( OPAMP_PERIPH_1, &item ) );
     TEST_ASSERT_EQUAL( OPAMP_INPUT_PLUS_CNT, item );
 
-    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_InputPlus( OPAMP_PERIPH_1, NULL ) );
+    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_InputPlus( OPAMP_PERIPH_1, OPAMP_NULL_PTR ) );
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_InputPlus( OPAMP_PERIPH_CNT, &item ) );
 #else
     TEST_IGNORE_MESSAGE( "MCU without OPAMP1" );
@@ -1923,7 +1923,7 @@ void Ut_OpAmp_Set_InputMinus_EnabledInvalidGpioFails_ReturnError( void )
  *
  * \par Expected results
  * - INM0, INM1, INM0 (inverting PGA), the feedback, the feedback.
- * - NULL pointer, invalid instance and a module which is not initialized: OPAMP_REQUEST_ERROR.
+ * - OPAMP_NULL_PTR pointer, invalid instance and a module which is not initialized: OPAMP_REQUEST_ERROR.
  */
 void Ut_OpAmp_Get_InputMinus_RegisterPatterns_ReturnsItem( void )
 {
@@ -1955,7 +1955,7 @@ void Ut_OpAmp_Get_InputMinus_RegisterPatterns_ReturnsItem( void )
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_OK, OpAmp_Get_InputMinus( OPAMP_PERIPH_1, &item ) );
     TEST_ASSERT_EQUAL( OPAMP_INPUT_MINUS_FEEDBACK, item );
 
-    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_InputMinus( OPAMP_PERIPH_1, NULL ) );
+    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_InputMinus( OPAMP_PERIPH_1, OPAMP_NULL_PTR ) );
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_InputMinus( OPAMP_PERIPH_CNT, &item ) );
 #else
     TEST_IGNORE_MESSAGE( "MCU without OPAMP1" );
@@ -1995,9 +1995,9 @@ void Ut_OpAmp_Set_SpeedMode_Disabled_WritesBitAndReadsBack( void )
 
 
 /**
- * \brief   The speed mode functions reject an enabled amplifier, an invalid mode, NULL and no initialization.
+ * \brief   The speed mode functions reject an enabled amplifier, an invalid mode, OPAMP_NULL_PTR and no initialization.
  *
- * \details Calls the functions before the initialization, with an invalid mode, with NULL and with an enabled
+ * \details Calls the functions before the initialization, with an invalid mode, with OPAMP_NULL_PTR and with an enabled
  *          amplifier.
  *
  * \par Expected results
@@ -2014,7 +2014,7 @@ void Ut_OpAmp_SpeedMode_EnabledInvalidNotInitialized_ReturnError( void )
     UtOpAmp_Init_Default();
 
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Set_SpeedMode( OPAMP_PERIPH_1, OPAMP_SPEED_CNT ) );
-    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_SpeedMode( OPAMP_PERIPH_1, NULL ) );
+    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_SpeedMode( OPAMP_PERIPH_1, OPAMP_NULL_PTR ) );
     UtOpAmp_Check_Csr( 0u );
 
     UtOpAmp_Make_Ready();
@@ -2037,7 +2037,7 @@ void Ut_OpAmp_SpeedMode_EnabledInvalidNotInitialized_ReturnError( void )
  *
  * \par Expected results
  * - Active: OPAMP_REQUEST_OK, inactive: OPAMP_REQUEST_ERROR, OpAmp_Get_AdcConnection() returns the active state.
- * - Before the initialization, NULL pointer and invalid instance: OPAMP_REQUEST_ERROR.
+ * - Before the initialization, OPAMP_NULL_PTR pointer and invalid instance: OPAMP_REQUEST_ERROR.
  */
 void Ut_OpAmp_AdcConnection_ActiveOnly_AcceptedAndReported( void )
 {
@@ -2055,7 +2055,7 @@ void Ut_OpAmp_AdcConnection_ActiveOnly_AcceptedAndReported( void )
 
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_OK, OpAmp_Get_AdcConnection( OPAMP_PERIPH_1, &adcConnection ) );
     TEST_ASSERT_EQUAL( OPAMP_FUNCTION_ACTIVE, adcConnection );
-    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_AdcConnection( OPAMP_PERIPH_1, NULL ) );
+    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_AdcConnection( OPAMP_PERIPH_1, OPAMP_NULL_PTR ) );
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_AdcConnection( OPAMP_PERIPH_CNT, &adcConnection ) );
 #else
     TEST_IGNORE_MESSAGE( "MCU without OPAMP1" );
@@ -2139,7 +2139,7 @@ void Ut_OpAmp_Trimming_BothSpeedModes_UseRegisterOfTheMode( void )
  * \brief   The trimming functions reject invalid parameters and a module which is not initialized.
  *
  * \details Calls the functions before the initialization, with codes out of the five-bit field (NMOS and PMOS),
- *          with NULL and with an invalid instance.
+ *          with OPAMP_NULL_PTR and with an invalid instance.
  *
  * \par Expected results
  * - OPAMP_REQUEST_ERROR every time, the trimming registers are not changed.
@@ -2163,9 +2163,9 @@ void Ut_OpAmp_Trimming_InvalidParametersNotInitialized_ReturnError( void )
     trimming.Nmos = UT_OPAMP_APP_NMOS;
     trimming.Pmos = UT_OPAMP_CODE_INVALID;
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Set_Trimming( OPAMP_PERIPH_1, &trimming ) );
-    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Set_Trimming( OPAMP_PERIPH_1, NULL ) );
+    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Set_Trimming( OPAMP_PERIPH_1, OPAMP_NULL_PTR ) );
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Set_Trimming( OPAMP_PERIPH_CNT, &trimming ) );
-    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_Trimming( OPAMP_PERIPH_1, NULL ) );
+    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_Trimming( OPAMP_PERIPH_1, OPAMP_NULL_PTR ) );
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_Trimming( OPAMP_PERIPH_CNT, &trimming ) );
 
     TEST_ASSERT_EQUAL_HEX32( UT_OPAMP_OTR( UT_OPAMP_FACTORY_NMOS, UT_OPAMP_FACTORY_PMOS ), OPAMP1->OTR );
@@ -2184,7 +2184,8 @@ void Ut_OpAmp_Trimming_InvalidParametersNotInitialized_ReturnError( void )
  *
  * \par Expected results
  * - OPAMP_REQUEST_OK, USERTRIM set and clear, the getter returns the source.
- * - An invalid source, NULL pointer, invalid instance and a module which is not initialized: OPAMP_REQUEST_ERROR.
+ * - An invalid source, OPAMP_NULL_PTR pointer, invalid instance and a module which is not initialized:
+ *   OPAMP_REQUEST_ERROR.
  */
 void Ut_OpAmp_TrimmingSource_SwitchesUserTrim( void )
 {
@@ -2209,7 +2210,7 @@ void Ut_OpAmp_TrimmingSource_SwitchesUserTrim( void )
 
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Set_TrimmingSource( OPAMP_PERIPH_1, OPAMP_TRIM_CNT ) );
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Set_TrimmingSource( OPAMP_PERIPH_CNT, OPAMP_TRIM_USER ) );
-    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_TrimmingSource( OPAMP_PERIPH_1, NULL ) );
+    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_TrimmingSource( OPAMP_PERIPH_1, OPAMP_NULL_PTR ) );
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_TrimmingSource( OPAMP_PERIPH_CNT, &source ) );
 #else
     TEST_IGNORE_MESSAGE( "MCU without OPAMP1" );
@@ -2598,10 +2599,10 @@ void Ut_OpAmp_Set_Calibration_CalibrationModeNotKept_ReturnsErrorAndRestores( vo
 /**
  * \brief   OpAmp_Get_CalibrationResult() reports the result and rejects invalid parameters.
  *
- * \details Reads the result before the initialization, after it, with NULL and with an invalid instance.
+ * \details Reads the result before the initialization, after it, with OPAMP_NULL_PTR and with an invalid instance.
  *
  * \par Expected results
- * - OPAMP_REQUEST_ERROR before the initialization, with NULL and with an invalid instance.
+ * - OPAMP_REQUEST_ERROR before the initialization, with OPAMP_NULL_PTR and with an invalid instance.
  * - OPAMP_CALIBRATION_NONE after the initialization.
  */
 void Ut_OpAmp_Get_CalibrationResult_InvalidParameters_ReturnError( void )
@@ -2615,7 +2616,7 @@ void Ut_OpAmp_Get_CalibrationResult_InvalidParameters_ReturnError( void )
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_OK, OpAmp_Get_CalibrationResult( OPAMP_PERIPH_1, &result ) );
     TEST_ASSERT_EQUAL( OPAMP_CALIBRATION_NONE, result );
 
-    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_CalibrationResult( OPAMP_PERIPH_1, NULL ) );
+    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_CalibrationResult( OPAMP_PERIPH_1, OPAMP_NULL_PTR ) );
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Get_CalibrationResult( OPAMP_PERIPH_CNT, &result ) );
 #else
     TEST_IGNORE_MESSAGE( "MCU without OPAMP1" );
@@ -2800,10 +2801,10 @@ void Ut_OpAmp_Reg_Protocols_ValidAndInvalidParameters_WriteAndVerify( void )
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, UT_OPAMP_SET_CODE( OPAMP_SPEED_NORMAL, OPAMP_PAIR_CNT, 0u ) );
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR,
                        UT_OPAMP_SET_CODE( OPAMP_SPEED_NORMAL, OPAMP_PAIR_NMOS, UT_OPAMP_CODE_INVALID ) );
-    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Reg_Set_Trimming( OPAMP_PERIPH_1, OPAMP_SPEED_NORMAL, NULL ) );
+    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Reg_Set_Trimming( OPAMP_PERIPH_1, OPAMP_SPEED_NORMAL, OPAMP_NULL_PTR ) );
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Reg_Set_Trimming( OPAMP_PERIPH_1, OPAMP_SPEED_CNT, &trimming ) );
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Reg_Get_Trimming( OPAMP_PERIPH_1, OPAMP_SPEED_CNT, &trimming ) );
-    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Reg_Get_Trimming( OPAMP_PERIPH_1, OPAMP_SPEED_NORMAL, NULL ) );
+    TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR, OpAmp_Reg_Get_Trimming( OPAMP_PERIPH_1, OPAMP_SPEED_NORMAL, OPAMP_NULL_PTR ) );
 
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_OK, OpAmp_Reg_Set_CalibrationOn( OPAMP_PERIPH_1, OPAMP_PAIR_NMOS ) );
     TEST_ASSERT_EQUAL_HEX32( OPAMP_CSR_CALON | OPAMP_CSR_CALSEL, OPAMP1->CSR );
@@ -2841,11 +2842,11 @@ void Ut_OpAmp_Reg_Protocols_ValidAndInvalidParameters_WriteAndVerify( void )
 /**
  * \brief   The pin list accessors return the row of an item and reject invalid items and a missing pointer.
  *
- * \details Reads the rows of the first item of each list and calls the accessors with invalid items and NULL.
+ * \details Reads the rows of the first item of each list and calls the accessors with invalid items and OPAMP_NULL_PTR.
  *
  * \par Expected results
  * - The row holds the port, the pin and the raw selection value of the case.
- * - The items "unused" and out of the list and a NULL pointer: OPAMP_REQUEST_ERROR, the output is untouched.
+ * - The items "unused" and out of the list and an OPAMP_NULL_PTR pointer: OPAMP_REQUEST_ERROR, the output is untouched.
  */
 void Ut_OpAmp_Reg_PinInfo_ValidAndInvalidItems_ReturnRowOrError( void )
 {
@@ -2879,11 +2880,11 @@ void Ut_OpAmp_Reg_PinInfo_ValidAndInvalidItems_ReturnRowOrError( void )
     TEST_ASSERT_NULL( pinInfo );
 
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR,
-                       OpAmp_Reg_Get_InputPlusInfo( UT_OPAMP_PLUS( UT_OPAMP_CASE_FIRST ), NULL ) );
+                       OpAmp_Reg_Get_InputPlusInfo( UT_OPAMP_PLUS( UT_OPAMP_CASE_FIRST ), OPAMP_NULL_PTR ) );
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR,
-                       OpAmp_Reg_Get_InputMinusInfo( UT_OPAMP_MINUS( UT_OPAMP_CASE_FIRST ), NULL ) );
+                       OpAmp_Reg_Get_InputMinusInfo( UT_OPAMP_MINUS( UT_OPAMP_CASE_FIRST ), OPAMP_NULL_PTR ) );
     TEST_ASSERT_EQUAL( OPAMP_REQUEST_ERROR,
-                       OpAmp_Reg_Get_OutputPinInfo( UT_OPAMP_OUT_PIN, NULL ) );
+                       OpAmp_Reg_Get_OutputPinInfo( UT_OPAMP_OUT_PIN, OPAMP_NULL_PTR ) );
 #else
     TEST_IGNORE_MESSAGE( "MCU without OPAMP1" );
 #endif
