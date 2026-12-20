@@ -205,7 +205,7 @@ typedef struct
     opAmp_Trimming_t       Trimming;       /**< Trimming values written for \ref OPAMP_TRIM_USER                  */
     opAmp_OutputPin_t      OutputPin;      /**< Output pin put in the analog mode, may be unused                  */
     opAmp_FunctionState_t  Lock;           /**< Lock request, \ref OPAMP_FUNCTION_INACTIVE only (no hardware lock) */
-    opAmp_Time_us_t        StartUpTime_us; /**< Start-up time of the amplifier after the enable, in microseconds  */
+    opAmp_Time_us_t        StartUpTimeUs;  /**< Start-up time of the amplifier after the enable, in microseconds  */
 }   opAmp_Config_t;
 
 /* ========================= EXPORTED VARIABLES ============================= */

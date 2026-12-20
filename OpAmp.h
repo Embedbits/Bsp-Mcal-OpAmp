@@ -37,9 +37,9 @@ typedef struct
 {
     opAmp_FunctionState_t     Used;            /**< OPAMP_FUNCTION_ACTIVE once \ref OpAmp_Init succeeded         */
     opAmp_State_t             State;           /**< State of the enabled amplifier (starting, ready, calibrating) */
-    opAmp_Time_us_t           StartUpTime_us;  /**< Start-up time after the enable, in microseconds              */
+    opAmp_Time_us_t           StartUpTimeUs;   /**< Start-up time after the enable, in microseconds              */
     dwt_CounterValue_t        WaitStartCycle;  /**< Value of the cycle counter at the start of the running wait  */
-    opAmp_Time_us_t           WaitTime_us;     /**< Length of the running wait, in microseconds                  */
+    opAmp_Time_us_t           WaitTimeUs;      /**< Length of the running wait, in microseconds                  */
     opAmp_CalibrationResult_t CalResult;       /**< Result of the last calibration                               */
     opAmp_CalStep_t           CalStep;         /**< Running step of the calibration                              */
     opAmp_SpeedMode_t         CalSpeedMode;    /**< Speed mode, which the running calibration trims              */
